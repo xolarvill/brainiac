@@ -180,13 +180,29 @@ def resolve_variant(
         ]
 
     if not identifier and not requested_options:
-        status = "not_selected" if variants else "not_found"
+        status = "matched" if len(variants) == 1 else ("not_selected" if variants else "not_found")
     elif len(candidates) == 1:
         status = "matched"
     elif candidates:
         status = "ambiguous"
     else:
         status = "not_found"
+
+    selection_options: dict[str, list[Any]] = {}
+    for axis in axes:
+        key = normalize_option_key(axis.get("key"))
+        if not key or key in requested_options:
+            continue
+        values: list[Any] = []
+        markers: set[str] = set()
+        for variant in candidates:
+            value = variant_options(variant, axes).get(key)
+            marker = json.dumps(value, ensure_ascii=False, sort_keys=True)
+            if value is not None and marker not in markers:
+                markers.add(marker)
+                values.append(value)
+        if values:
+            selection_options[key] = values
 
     return {
         "status": status,
@@ -195,6 +211,7 @@ def resolve_variant(
         "variant_axes": axes,
         "requested_identifier": identifier,
         "requested_options": requested_options,
+        "selection_options": selection_options,
     }
 
 
@@ -205,6 +222,31 @@ def load_media(product_id: str, root: Path = ROOT) -> dict[str, Any]:
 def load_sources(product_id: str, root: Path = ROOT) -> list[dict[str, Any]]:
     data = load_yaml(product_dir(product_id, root) / "sources.yaml")
     return data.get("sources", [])
+
+
+def source_inventory(product_id: str, root: Path = ROOT) -> list[dict[str, Any]]:
+    inventory: list[dict[str, Any]] = []
+    folder = product_dir(product_id, root)
+    for record in load_sources(product_id, root):
+        item = dict(record)
+        path = folder / str(record.get("path", ""))
+        if not path.is_file():
+            item["status"] = "missing"
+        else:
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            item["status"] = "current" if digest == record.get("sha256") else "stale"
+        inventory.append(item)
+    return inventory
+
+
+def source_status_for_id(product_id: str, source_id: str, root: Path = ROOT) -> str:
+    # ponytail: scan the local manifest per result; cache only when large catalogs make search slow.
+    if source_id.startswith("kb_"):
+        return "curated"
+    for record in source_inventory(product_id, root):
+        if record.get("source_id") == source_id:
+            return str(record.get("status", "unknown"))
+    return "untracked"
 
 
 def referenced_source_ids(data: dict[str, Any]) -> list[str]:
@@ -395,22 +437,39 @@ def build_customer_support_context(
     }
 
 
-def raw_search(query: str, root: Path = ROOT, product_id: str | None = None, limit: int = 20) -> list[dict[str, str]]:
-    needle = query.lower()
-    results: list[dict[str, str]] = []
+def search_tokens(query: str) -> list[str]:
+    return re.findall(r"[^\W_]+", query.casefold(), flags=re.UNICODE)
+
+
+def search_snippet(text: str, query: str, size: int = 300) -> str:
+    lowered = text.casefold()
+    positions = [lowered.find(token.casefold()) for token in search_tokens(query)]
+    positions = [position for position in positions if position >= 0]
+    start = max(0, min(positions, default=0) - 80)
+    return text[start : start + size]
+
+
+def raw_search(query: str, root: Path = ROOT, product_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+    tokens = search_tokens(query)
+    if not tokens:
+        return []
+    results: list[dict[str, Any]] = []
     for folder in product_dirs(root):
         if product_id and folder.name != product_id:
             continue
         for path in list(folder.glob("*.md")) + list(folder.glob("*.yaml")) + list((folder / "media").glob("*.yaml")):
             text = read_text(path)
-            if needle in text.lower():
+            if any(token in text.casefold() for token in tokens):
+                source_id = f"kb_{hashlib.sha256(path.relative_to(root).as_posix().encode()).hexdigest()[:12]}"
                 results.append(
                     {
                         "product_id": folder.name,
-                        "source_id": f"kb_{hashlib.sha256(path.relative_to(root).as_posix().encode()).hexdigest()[:12]}",
+                        "source_id": source_id,
                         "path": str(path.relative_to(root)),
                         "kind": "knowledge",
-                        "snippet": text[:300],
+                        "snippet": search_snippet(text, query),
+                        "score": None,
+                        "source_status": source_status_for_id(folder.name, source_id, root),
                     }
                 )
         for path in sorted(folder.joinpath("raw").rglob("*")):
@@ -419,14 +478,17 @@ def raw_search(query: str, root: Path = ROOT, product_id: str | None = None, lim
             text = read_source_text(path)
             if text is None:
                 continue
-            if needle in text.lower():
+            if any(token in text.casefold() for token in tokens):
+                source_id = source_id_for_path(path, root)
                 results.append(
                     {
                         "product_id": folder.name,
-                        "source_id": source_id_for_path(path, root),
+                        "source_id": source_id,
                         "path": str(path.relative_to(root)),
                         "kind": source_kind_for_path(path),
-                        "snippet": text[:300],
+                        "snippet": search_snippet(text, query),
+                        "score": None,
+                        "source_status": source_status_for_id(folder.name, source_id, root),
                     }
                 )
         if len(results) >= limit:
@@ -434,26 +496,38 @@ def raw_search(query: str, root: Path = ROOT, product_id: str | None = None, lim
     return results[:limit]
 
 
-def index_search(query: str | None, root: Path = ROOT, product_id: str | None = None, limit: int = 20) -> list[dict[str, str]]:
+def index_search(query: str | None, root: Path = ROOT, product_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
     if not query or not query.strip():
         return []
     db_path = root / "indexes" / "product_kb.sqlite"
     if not db_path.exists():
         return raw_search(query, root, product_id, limit)
-    tokens = [token for token in query.split() if token.strip()]
+    tokens = search_tokens(query)
+    if not tokens:
+        return []
     fts_query = " OR ".join(f'"{token.replace(chr(34), "")}"' for token in tokens)
     with sqlite3.connect(db_path) as db:
         try:
             rows = db.execute(
-                "select product_id, source_id, path, kind, snippet(docs_fts, 4, '[', ']', '...', 16) "
+                "select product_id, source_id, path, kind, "
+                "snippet(docs_fts, 4, '[', ']', '...', 16), bm25(docs_fts) "
                 "from docs_fts where docs_fts match ? "
                 + ("and product_id = ? " if product_id else "")
+                + "order by bm25(docs_fts) "
                 + "limit ?",
                 (fts_query, product_id, limit) if product_id else (fts_query, limit),
             ).fetchall()
             return [
-                {"product_id": product, "source_id": source, "path": path, "kind": kind, "snippet": snippet}
-                for product, source, path, kind, snippet in rows
+                {
+                    "product_id": product,
+                    "source_id": source,
+                    "path": path,
+                    "kind": kind,
+                    "snippet": snippet,
+                    "score": round(-float(score), 6),
+                    "source_status": source_status_for_id(product, source, root),
+                }
+                for product, source, path, kind, snippet, score in rows
             ]
         except sqlite3.Error:
             try:
@@ -464,7 +538,15 @@ def index_search(query: str | None, root: Path = ROOT, product_id: str | None = 
                     (f"%{query.lower()}%", product_id, limit) if product_id else (f"%{query.lower()}%", limit),
                 ).fetchall()
                 return [
-                    {"product_id": product, "source_id": source, "path": path, "kind": kind, "snippet": content[:300]}
+                    {
+                        "product_id": product,
+                        "source_id": source,
+                        "path": path,
+                        "kind": kind,
+                        "snippet": search_snippet(content, query),
+                        "score": None,
+                        "source_status": source_status_for_id(product, source, root),
+                    }
                     for product, source, path, kind, content in rows
                 ]
             except sqlite3.Error:

@@ -76,6 +76,8 @@ Context request shape:
 - Use FastAPI when another local tool or agent needs a stable interface.
 - Use exports when the consumer only needs a reproducible context bundle.
 - Use `/search` when the consumer needs source-backed snippets; preserve each result's `source_id` and `path` in the generated answer.
-- Resolve a model/SKU or option combination before generating a variant page. Treat `ambiguous` as a selection request, not as permission to choose a sibling variant.
+- Use `/products/{product_id}/sources` to check whether evidence is `current`, `stale`, or `missing` before relying on it.
+- Search results include a relevance `score`; preserve the result's `source_id` and `path` in the generated answer.
+- Resolve a model/SKU or option combination before generating a variant page. Treat `ambiguous` as a selection request, and use `selection_options` to ask for the missing specification.
 - Context responses include `inherited_facts`, `available_options`, and `evidence`; use parent facts together with the selected variant facts.
 - Evidence records include the source path and SHA-256 when a fact has a valid source reference. Do not treat missing evidence as proof.

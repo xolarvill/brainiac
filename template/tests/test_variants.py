@@ -45,7 +45,9 @@ def test_generic_variant_axes_resolve_units_and_ambiguity(tmp_path: Path) -> Non
 
     assert validate_product(product_folder) == []
     assert resolve_variant(product_id, "20MP 12mm", root=tmp_path)["selected_variant"]["sku_id"] == "FAC-20-12"
-    assert resolve_variant(product_id, options={"resolution_mp": "20MP"}, root=tmp_path)["status"] == "ambiguous"
+    ambiguous = resolve_variant(product_id, options={"resolution_mp": "20MP"}, root=tmp_path)
+    assert ambiguous["status"] == "ambiguous"
+    assert ambiguous["selection_options"] == {"focal_length_mm": [12, 28]}
     assert resolve_variant(
         product_id,
         options={"resolution_mp": "20MP", "focal_length_mm": "12mm"},

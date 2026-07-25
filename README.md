@@ -1,140 +1,238 @@
 # Brainiac
 
-Local-first product knowledge base for SKU-level ecommerce knowledge accumulation and AI-agent consumption.
+把本地产品资料整理成一个**可追溯、可按 SKU 调取、能被下游 Agent 使用**的知识库。
 
-This repository is a monorepo with two parts:
+Brainiac 适合个人或小团队先在本地建立产品知识资产：供应商 PDF、规格表、网页、评论、客服记录和媒体资料留在磁盘上；Agent 从结构化事实、来源证据和检索结果中生成客服、商品页、SEO 或广告内容。
 
-- `skills/`: Codex-discoverable skills for initialization, accumulation, and maintenance.
-- `template/`: a copyable product knowledge repository template with source files, validation scripts, exports, and an optional local FastAPI service.
+## 你现在能用它做什么
 
-Product knowledge is treated as a version-controlled business asset. YAML, JSON, Markdown, and media manifests are the source of truth. SQLite indexes and exported contexts are derived artifacts that can be rebuilt.
+| 目标 | 入口 |
+| --- | --- |
+| 新建一个产品知识库 | `template/scripts/new_product.py` |
+| 导入本地资料并记录哈希 | `template/scripts/ingest_sources.py` |
+| 新增型号、SKU 和规格组合 | `template/scripts/new_variant.py` |
+| 检查来源、变体和声明边界 | `validate.py`、`check_conflicts.py` |
+| 给下游 Agent 提供上下文 | `api/`、`exports/`、`ACCESS.md` |
 
-## Architecture
+## 5 分钟开始
 
-- Product facts: `products/<product_id>/product.yaml`
-- Variant axes and SKU/model facts: `products/<product_id>/variants.yaml`
-- Raw source inventory: `products/<product_id>/sources.yaml`
-- Human-readable modules: Markdown files beside each product.
-- Media metadata: `products/<product_id>/media/media.yaml`
-- Media files: stored under product `media/` folders.
-- Derived indexes: `indexes/`
-- Derived exports: `exports/`
-- Optional local API: `api/`
-
-## Quick Start
+要求：macOS/Linux、Python 3.11+，以及已安装的 [`uv`](https://docs.astral.sh/uv/)。
 
 ```bash
 cd template
-uv run python scripts/new_product.py <product-slug>
-uv run python scripts/ingest_sources.py <product-id> /path/to/source-folder
+uv sync --extra dev
+
+# 1. 创建产品文件夹
+uv run python scripts/new_product.py fixed-aperture-camera --name "Fixed Aperture Camera"
+
+# 2. 导入一个文件或一个资料文件夹
+uv run python scripts/ingest_sources.py fixed-aperture-camera /path/to/materials
+
+# 3. 验证并生成搜索索引、Agent 导出
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
 uv run python scripts/build_index.py
 uv run python scripts/export_support_context.py
+
+# 4. 启动本地 API
 uv run uvicorn api.main:app --reload --port 8710
-uv run pytest
 ```
 
-## Agent Use
+看到 `Validation passed`、`Conflict check passed` 后，打开另一个终端即可调用 API。停止服务：回到运行 API 的终端按 `Ctrl-C`。
 
-On first use, copy `template/` into a new product knowledge repository. Future agents should read `AGENT.md`, update structured facts first, keep source notes separate from official knowledge, run validation, and rebuild derived artifacts when needed.
-
-The system starts with customer support QA, but the same files can support listing, SEO, ad copy, content, and media pipeline agents.
-
-## User Workflow After Installing
-
-Brainiac is a workflow plugin, not the place where product knowledge lives. After installing the plugin, create a separate product knowledge repo for your store or product line.
-
-```text
-my-store-product-kb/
-```
-
-Ask Codex:
-
-```text
-$product-kb-init initialize this folder as a Brainiac product knowledge repo
-```
-
-Then place raw materials on disk, not in the Codex chat window. The chat should contain the task and paths only.
-
-Recommended product folder layout:
-
-```text
-products/
-  <product-id>/
-    raw/
-      supplier-docs/
-      competitor-pages/
-      customer-reviews/
-      customer-support/
-      interview-notes/
-      media-inbox/
-```
-
-Drop supplier PDFs, copied product specs, review exports, support transcripts, interview notes, competitor page captures, image files, video files, and transcript drafts into those folders. For large webpages or PDFs, save them as files first. Do not paste long source dumps into chat unless the source is tiny.
-
-Then ask Codex:
-
-```text
-$product-kb-accumulate ingest products/<product-id>/raw into products/<product-id>
-```
-
-For a repeatable local import, use the repository command. It copies an optional file/folder into `raw/imported/`, records every raw file in `sources.yaml`, and rebuilds the SQLite index:
+如果只是想确认模板是否正常：
 
 ```bash
 cd template
-uv run python scripts/ingest_sources.py <product-id> /path/to/source-folder
+uv run pytest
 ```
 
-Markdown, text, CSV, JSON, YAML, and HTML sources are searchable immediately. Images, video, and PDFs are retained and tracked in `sources.yaml` until a media/OCR/PDF extractor is added.
-
-Codex should read the source files from disk, extract facts, and write the source of truth into:
+## 文件是怎么分层的
 
 ```text
-products/<product-id>/product.yaml
-products/<product-id>/variants.yaml
-products/<product-id>/*.md
-products/<product-id>/golden-qa.yaml
-products/<product-id>/media/media.yaml
+products/<product_id>/
+├── raw/                 # 原始资料：证据，不是最终事实
+├── sources.yaml         # 原始资料的路径、类型、大小、哈希和状态
+├── product.yaml         # 父产品/SPU 的共同事实和声明边界
+├── variants.yaml        # 型号、SKU、规格轴、组合和变体事实
+├── source-notes.md      # 未解决问题、证据缺口和人工判断
+├── faq.md ...           # 给人和 Agent 阅读的知识模块
+└── media/media.yaml     # 图片、视频、转录稿的元数据
+
+indexes/                 # SQLite 搜索索引，可随时重建
+exports/                 # 下游渠道上下文，可随时重建
+api/                    # 可选的本地 FastAPI 服务
 ```
 
-Use chat for judgment and direction:
+源事实只写入 `products/<product_id>/`。不要手工修改 `indexes/` 或 `exports/`；它们是派生物。
 
-```text
-$product-kb-update update MODEL-001 options from products/<product-id>/raw/supplier-docs/2026-spec-sheet.pdf
-$product-kb-update add a source-backed product fact from products/<product-id>/raw/customer-support/june-tickets.md
-```
+## 导入资料的正确方式
 
-Brainiac's job is to grill raw source folders into durable product knowledge files. It should not treat the conversation context as the knowledge store.
-
-## Agent Access
-
-Potential consuming agents should start with `template/ACCESS.md` after a repo is initialized.
-
-- Direct file agents read `products/<product_id>/product.yaml`, `variants.yaml`, Markdown modules, `golden-qa.yaml`, and `media/media.yaml`.
-- API agents call `/products`, `/products/{product_id}`, `/products/{product_id}/variants`, `/products/{product_id}/media`, `/context/*`, and `/search`.
-- Downstream agents can call `/products/{product_id}/sources` for source metadata and `/search?q=...&product_id=...` for evidence snippets with `source_id` and `path`.
-- Official product and variant facts may declare `source_refs` plus field-level `evidence`; validation rejects references not present in `sources.yaml`, and context APIs return resolved source metadata.
-- Listing and support contexts expose parent facts, selected variant facts, and available option values so downstream agents do not infer SKU inheritance from prose.
-- For multi-variant pages, resolve a model/SKU or option combination first; an ambiguous result must remain a selection request.
-- Neither type should treat `products/<product_id>/raw/` as official product knowledge. Raw files are evidence for maintenance and accumulation.
-
-## Skill And Plugin Packaging
-
-`skills/` is the only skill directory. The Codex plugin manifest in `.codex-plugin/plugin.json` points there directly. Do not create a separate `skill/` folder; it creates needless ambiguity.
-
-Marketplace install:
+最简单的方式是直接把文件或文件夹交给命令：
 
 ```bash
-codex plugin marketplace add xolarvill/brainiac --ref master
-codex plugin add brainiac@brainiac
+uv run python scripts/ingest_sources.py <product-id> /path/to/file-or-folder
 ```
 
-Current skill split:
+命令会把资料复制到 `raw/imported/`，写入 `sources.yaml`，并重建索引。也可以手动把资料放进 `raw/` 后运行：
 
-- `$brainiac`: broad entrypoint and cross-cutting references.
-- `$product-kb-init`: initialize a repo from `template/`, install uv dependencies, validate the example, and start the optional API.
-- `$product-kb-accumulate`: turn source material into SPU/SKU YAML, Markdown modules, golden QA, and media manifests.
-- `$product-kb-update`: maintain facts, claims, variants, media, exports, indexes, and API behavior without editing derived artifacts as source truth.
+```bash
+uv run python scripts/ingest_sources.py <product-id>
+```
 
-For local plugin development, update this repository, reinstall or refresh the plugin in Codex, then start a new thread so Codex reloads the skill metadata.
+当前行为：
+
+- Markdown、TXT、CSV、TSV、JSON、YAML、HTML 会进入全文检索。
+- PDF、图片、视频等二进制资料会被保留、计算 SHA-256 并登记，但不会被强行塞进上下文窗口。
+- 大 PDF 可以先作为证据文件保存；需要抽取时，让 Agent 按路径读取相关页，而不是把 200MB 文件整体放进对话。
+- 资料被修改后，`validate.py` 会报 `source changed since ingest`；重新运行导入命令即可更新清单。
+
+## 多 SKU 和父产品
+
+父产品的共同事实放在 `product.yaml`，规格轴和具体组合放在 `variants.yaml`。例如固定光圈相机可以这样表达：
+
+```yaml
+variant_axes:
+  - key: resolution_mp
+    label: Resolution
+    value_type: number
+    unit: MP
+  - key: focal_length_mm
+    label: Focal Length
+    value_type: number
+    unit: mm
+
+variants:
+  - sku_id: FAC-20-12
+    model_number: FAC-20-12
+    options:
+      resolution_mp: 20
+      focal_length_mm: 12
+    media_refs: []
+  - sku_id: FAC-40-28
+    model_number: FAC-40-28
+    options:
+      resolution_mp: 40
+      focal_length_mm: 28
+    media_refs: []
+```
+
+新增 SKU 时优先使用：
+
+```bash
+uv run python scripts/new_variant.py fixed-aperture-camera FAC-20-12 \
+  --model-number FAC-20-12 \
+  --option resolution_mp=20 \
+  --option focal_length_mm=12 \
+  --source-ref src_123456789abc \
+  --evidence options=src_123456789abc
+```
+
+### 解析变体时不要猜
+
+```bash
+curl -s http://127.0.0.1:8710/products/fixed-aperture-camera/variants/resolve \
+  -H 'Content-Type: application/json' \
+  -d '{"options":{"resolution_mp":"20MP","focal_length_mm":"12mm"}}'
+```
+
+结果：
+
+- `matched`：可以使用 `selected_variant`。
+- `ambiguous`：不要自行挑选；读取 `selection_options`，向用户追问缺少的规格。
+- `not_found`：保留原问题并报告没有匹配组合。
+- `not_selected`：产品有多个变体，但请求没有提供足够信息。
+
+## 给下游 Agent 的三种用法
+
+### 1. 搜索证据
+
+```bash
+curl -s 'http://127.0.0.1:8710/search?q=20MP%2012mm&product_id=fixed-aperture-camera&limit=5'
+```
+
+每条结果包含 `source_id`、`path`、`kind`、命中片段、`score`（数值越高越相关）和 `source_status`。只有 `current` 或 `curated` 的结果适合直接引用；看到 `stale` 或 `untracked` 时先重新登记或人工确认。
+
+### 2. 生成商品页上下文
+
+```bash
+curl -s http://127.0.0.1:8710/context/listing \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "product_id":"fixed-aperture-camera",
+    "page_mode":"variant",
+    "variant_options":{"resolution_mp":"20MP","focal_length_mm":"12mm"}
+  }'
+```
+
+上下文会同时提供：父产品共同事实、全部变体、当前选中变体、可用选项、声明边界和来源证据。
+
+### 3. 生成客服上下文
+
+```bash
+curl -s http://127.0.0.1:8710/context/customer-support \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "product_id":"fixed-aperture-camera",
+    "variant_identifier":"FAC-20-12",
+    "customer_question":"Which lens option is this?",
+    "channel":"support"
+  }'
+```
+
+Agent 应遵守返回的 `claim_boundaries`、`must_not_say`、`resolution` 和 `evidence`，缺证据时说明未知，不把推测写成产品事实。
+
+## 证据和声明边界
+
+官方事实可以在 `product.yaml` 或 `variants.yaml` 中声明来源：
+
+```yaml
+source_refs:
+  - src_123456789abc
+evidence:
+  common_facts.use_cases:
+    - src_123456789abc
+```
+
+`validate.py` 会确认这些 ID 存在于 `sources.yaml`。来源文件被修改或删除时，会显示为 `stale` 或 `missing`，不能继续当作已验证证据。
+
+同时维护：
+
+- `claims_allowed`：已有依据、允许表达的声明。
+- `claims_need_evidence`：必须找到来源才能表达的声明。
+- `claims_forbidden`：禁止出现在 FAQ、商品文案、导出物和 Agent 回答中的表达。
+- `source-notes.md`：记录证据不足，不要用猜测填空。
+
+## 常用维护流程
+
+```bash
+# 资料新增或替换
+uv run python scripts/ingest_sources.py <product-id> /path/to/materials
+
+# 修改 YAML/Markdown 后
+uv run python scripts/validate.py
+uv run python scripts/check_conflicts.py
+
+# 通过检查后重建派生物
+uv run python scripts/build_index.py
+uv run python scripts/export_support_context.py
+uv run python scripts/export_shopify.py
+```
+
+Agent 操作知识库前先读 [`template/AGENT.md`](template/AGENT.md) 和 [`template/ACCESS.md`](template/ACCESS.md)。前者规定如何维护，后者规定下游如何消费。
+
+## 通过 Codex 使用
+
+如果已经安装 Brainiac 插件，可以让 Codex 操作独立的知识库目录：
+
+```text
+$product-kb-init initialize this folder as a Brainiac product knowledge repo
+$product-kb-accumulate ingest products/<product-id>/raw into products/<product-id>
+$product-kb-update update FAC-20-12 using products/<product-id>/raw/supplier-docs/spec.pdf
+```
+
+聊天只传任务和文件路径；原始资料留在磁盘，知识库文件才是可复查、可提交、可被下游 Agent 重复使用的资产。
+
+## 当前边界
+
+Brainiac 当前专注于本地单仓库工作流：来源登记、结构化产品/SKU 知识、可解释全文检索、变体解析、证据引用和导出。它暂不默认提供登录、多租户、云端同步或自动 OCR；这些能力可以在确认实际资料量和使用者后再加入。

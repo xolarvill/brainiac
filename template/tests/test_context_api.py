@@ -123,6 +123,28 @@ def test_variant_resolve_endpoint_matches_identifier() -> None:
     assert response.json()["selected_variant"]["sku_id"] == "ODB-GREY-L"
 
 
+def test_variant_resolve_endpoint_explains_ambiguous_selection() -> None:
+    response = client.post(
+        "/products/example-orthopedic-dog-bed/variants/resolve",
+        json={"options": {"color": "Grey"}},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ambiguous"
+    assert data["selection_options"] == {"size": ["M", "L", "XL"]}
+
+
+def test_listing_ambiguous_selection_includes_next_options() -> None:
+    response = client.post(
+        "/context/listing",
+        json={"product_id": "example-orthopedic-dog-bed", "variant_options": {"color": "Grey"}},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["selection_options"] == {"size": ["M", "L", "XL"]}
+
+
 def test_variant_page_requires_resolved_variant() -> None:
     response = client.post(
         "/context/listing",

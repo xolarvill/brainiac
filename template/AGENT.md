@@ -56,7 +56,7 @@ Read source files from disk. Do not ask users to paste large raw documents into 
 ```bash
 uv run python scripts/new_product.py <product-slug>
 uv run python scripts/ingest_sources.py <product-id> /path/to/source-folder
-uv run python scripts/new_variant.py <product-id> <sku-id> --model-number <model-number> --option option_name=value
+uv run python scripts/new_variant.py <product-id> <sku-id> --model-number <model-number> --option option_name=value --evidence field.path=source_id
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
 uv run python scripts/build_index.py

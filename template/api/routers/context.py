@@ -52,7 +52,7 @@ class CustomerSupportContext(BaseModel):
     suggested_answer_style: str
     must_not_say: list[str]
     golden_qa: list[dict[str, Any]]
-    retrieved_evidence: list[dict[str, str]]
+    retrieved_evidence: list[dict[str, Any]]
     evidence: list[dict[str, Any]]
     source_files: list[str]
 
@@ -107,9 +107,10 @@ def resolve_request_variant(request: ContextRequest) -> dict[str, Any]:
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "Variant selection is ambiguous",
-                "matches": [variant.get("sku_id") for variant in resolution["matches"]],
-            },
+            "message": "Variant selection is ambiguous",
+            "matches": [variant.get("sku_id") for variant in resolution["matches"]],
+            "selection_options": resolution["selection_options"],
+        },
         )
     return resolution
 
