@@ -14,6 +14,7 @@ from kb import (
     RAW_SOURCE_DIRS,
     REQUIRED_PRODUCT_FILES,
     load_yaml,
+    normalize_option_value,
     product_dirs,
     referenced_source_ids,
     variant_identifier_values,
@@ -74,6 +75,7 @@ def validate_product(folder: Path) -> list[str]:
         errors.append(f"{folder.name}: duplicate variant axis {key}")
     declared_axes = {key for key in axis_keys if key}
     identifiers: dict[str, str] = {}
+    combinations: dict[tuple[tuple[str, str], ...], str] = {}
     for variant in variants:
         if variant.get("parent_product_id") and variant["parent_product_id"] != folder.name:
             errors.append(f"{folder.name}: variant {variant.get('sku_id')} has wrong parent_product_id")
@@ -84,6 +86,16 @@ def validate_product(folder: Path) -> list[str]:
         missing = sorted(declared_axes - set(options))
         if missing:
             errors.append(f"{folder.name}: {variant.get('sku_id')} is missing variant axes: {', '.join(missing)}")
+        if declared_axes and not missing:
+            combination = tuple(
+                (key, normalize_option_value(options[key])) for key in sorted(declared_axes)
+            )
+            previous = combinations.get(combination)
+            if previous and previous != variant.get("sku_id"):
+                errors.append(
+                    f"{folder.name}: duplicate variant combination for {variant.get('sku_id')} and {previous}"
+                )
+            combinations[combination] = str(variant.get("sku_id"))
         for identifier in variant_identifier_values(variant):
             normalized = "".join(character for character in identifier.lower() if character.isalnum())
             previous = identifiers.get(normalized)

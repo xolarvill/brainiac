@@ -185,6 +185,8 @@ curl -s http://127.0.0.1:8710/context/customer-support \
 
 Agent 应遵守返回的 `claim_boundaries`、`must_not_say`、`resolution` 和 `evidence`，缺证据时说明未知，不把推测写成产品事实。
 
+验证器会同时检查每个变体是否包含全部声明轴，以及是否存在重复的规格组合；重复组合必须先合并或澄清。
+
 ## 证据和声明边界
 
 官方事实可以在 `product.yaml` 或 `variants.yaml` 中声明来源：

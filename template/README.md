@@ -100,6 +100,8 @@ uv run python scripts/new_variant.py <product-id> <sku-id> \
 
 多个规格组合必须各自成为一个明确的 variant。不要让 Agent 根据相邻 SKU 自己补齐缺失规格。
 
+验证器会拒绝缺少规格轴或重复规格组合的变体。
+
 ## 来源证据和声明
 
 ```yaml

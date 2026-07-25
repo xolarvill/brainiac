@@ -62,3 +62,14 @@ def test_generic_variant_axes_resolve_units_and_ambiguity(tmp_path: Path) -> Non
     build_index(tmp_path)
     search_results = index_search("20 MP 12 mm", tmp_path, product_id)
     assert any(result["source_id"] == f"kb_{product_id}_variants" for result in search_results)
+
+    variant_data = load_yaml(product_folder / "variants.yaml")
+    variant_data["variants"].append(
+        {
+            "sku_id": "FAC-DUPLICATE",
+            "options": {"resolution_mp": 20, "focal_length_mm": 12},
+            "media_refs": [],
+        }
+    )
+    write_yaml(product_folder / "variants.yaml", variant_data)
+    assert any("duplicate variant combination" in error for error in validate_product(product_folder))
