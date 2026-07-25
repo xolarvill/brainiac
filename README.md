@@ -234,10 +234,8 @@ uv run python scripts/ingest_sources.py <product-id> /path/to/materials
 # 修改 YAML/Markdown 后
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
-uv run python scripts/check_quality.py <product-id>
-
-# 通过检查后重建派生物
 uv run python scripts/build_index.py
+uv run python scripts/check_quality.py <product-id>
 uv run python scripts/export_support_context.py
 uv run python scripts/export_shopify.py
 ```

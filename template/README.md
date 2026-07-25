@@ -147,9 +147,9 @@ POST /context/seo
 ```bash
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
-uv run python scripts/check_quality.py <product-id>
 uv run pytest
 uv run python scripts/build_index.py
+uv run python scripts/check_quality.py <product-id>
 uv run python scripts/export_support_context.py
 uv run python scripts/export_shopify.py
 ```
