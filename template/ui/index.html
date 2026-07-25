@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#17334e" />
+    <link rel="icon" href="data:," />
+    <title>审核工作台 · Brainiac</title>
+    <link rel="stylesheet" href="/review/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="知识库导航">
+        <div class="brand">
+          <span class="brand-mark">B</span>
+          <div>
+            <strong>Brainiac</strong>
+            <span>产品知识审核</span>
+          </div>
+        </div>
+
+        <label class="search-box compact-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="globalSearch" type="search" placeholder="查找产品或 SKU" />
+        </label>
+
+        <nav class="primary-nav">
+          <a class="nav-item active" href="#review" aria-current="page"><span>⌂</span>审核工作台</a>
+          <a class="nav-item" href="#issues"><span>△</span>待处理<span class="nav-count" id="navIssueCount">—</span></a>
+          <a class="nav-item" href="#sources"><span>◌</span>来源证据</a>
+          <a class="nav-item" href="#variants"><span>◇</span>规格与 SKU</a>
+        </nav>
+
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-label">产品目录</div>
+        <div id="productList" class="product-list" aria-live="polite"></div>
+
+        <div class="sidebar-footnote">
+          <span class="status-dot green"></span>
+          <span>本地数据源 · 只读审核</span>
+        </div>
+      </aside>
+
+      <main class="main-content" id="review">
+        <header class="topbar">
+          <div class="breadcrumbs"><span>产品知识库</span><b>/</b><span>审核工作台</span><b>/</b><strong id="breadcrumbProduct">—</strong></div>
+          <div class="topbar-actions">
+            <span class="last-sync" id="lastSync">尚未加载</span>
+            <button class="button button-quiet" id="reloadButton" type="button"><span>↻</span>重新加载</button>
+          </div>
+        </header>
+
+        <div id="appError" class="app-error" hidden role="alert"></div>
+        <section class="loading-state" id="loadingState" aria-live="polite">
+          <div class="loader"></div>
+          <p>正在读取本地知识库…</p>
+        </section>
+
+        <div id="workspace" hidden>
+          <section class="hero-section">
+            <div class="hero-copy">
+              <div class="eyebrow">LOCAL KNOWLEDGE BASE / REVIEW</div>
+              <div class="title-row">
+                <h1 id="productName">—</h1>
+                <span class="level-tag" id="productLevel">—</span>
+              </div>
+              <p class="product-meta"><span id="productId">—</span><span class="meta-separator">·</span><span id="productCategory">—</span></p>
+              <p class="hero-summary" id="qualitySummary">—</p>
+            </div>
+            <div class="hero-status" id="heroStatus"></div>
+            <div class="hero-actions">
+              <select id="productSelect" aria-label="选择产品"></select>
+              <button class="button button-primary" id="focusIssuesButton" type="button">查看待处理项 <span>↓</span></button>
+            </div>
+          </section>
+
+          <section class="metric-strip" aria-label="知识库概况">
+            <div class="metric"><span>来源文件</span><strong id="sourceMetric">—</strong><small id="sourceMetricNote">—</small></div>
+            <div class="metric"><span>规格 / SKU</span><strong id="variantMetric">—</strong><small id="variantMetricNote">—</small></div>
+            <div class="metric"><span>Golden QA</span><strong id="qaMetric">—</strong><small>下游回答回归用例</small></div>
+            <div class="metric"><span>需证据声明</span><strong id="claimMetric">—</strong><small id="claimMetricNote">—</small></div>
+          </section>
+
+          <section class="test-strip" aria-label="检索测试">
+            <div class="test-copy"><span class="test-icon">⌕</span><div><strong>检索路径测试</strong><span>用一个真实问题确认下游 Agent 能找到正确内容</span></div></div>
+            <form id="searchForm" class="test-form"><input id="searchInput" type="search" placeholder="例如：适合 10 kg 的规格？" autocomplete="off" /><button class="button button-dark" type="submit">测试检索</button></form>
+          </section>
+          <section class="search-results" id="searchResults" hidden></section>
+
+          <div class="content-grid">
+            <section class="panel issue-panel" id="issues">
+              <div class="panel-header">
+                <div><div class="section-kicker">REVIEW QUEUE</div><h2>审核队列 <span class="count-badge" id="issueCount">0</span></h2></div>
+                <span class="panel-note" id="issueNote">—</span>
+              </div>
+              <div class="filter-tabs" id="issueFilters" role="tablist" aria-label="审核队列筛选">
+                <button class="filter-tab active" data-filter="all" type="button">全部</button>
+                <button class="filter-tab" data-filter="warning" type="button">需关注</button>
+                <button class="filter-tab" data-filter="error" type="button">阻断项</button>
+              </div>
+              <div id="issueList" class="issue-list"></div>
+              <div id="checkList" class="check-list"></div>
+            </section>
+
+            <section class="panel boundary-panel">
+              <div class="panel-header"><div><div class="section-kicker">CLAIM BOUNDARIES</div><h2>声明边界</h2></div><span class="info-mark" title="这些边界会被下游 context API 带出">i</span></div>
+              <div class="boundary-block allowed"><div class="boundary-heading"><span class="boundary-mark">✓</span><strong>可直接使用</strong><span id="allowedCount">0</span></div><div id="allowedClaims" class="claim-list"></div></div>
+              <div class="boundary-block caution"><div class="boundary-heading"><span class="boundary-mark">!</span><strong>需要证据</strong><span id="evidenceCount">0</span></div><div id="evidenceClaims" class="claim-list"></div></div>
+              <div class="boundary-block forbidden"><div class="boundary-heading"><span class="boundary-mark">×</span><strong>禁止输出</strong><span id="forbiddenCount">0</span></div><div id="forbiddenClaims" class="claim-list"></div></div>
+            </section>
+          </div>
+
+          <div class="content-grid lower-grid">
+            <section class="panel source-panel" id="sources">
+              <div class="panel-header"><div><div class="section-kicker">SOURCE INVENTORY</div><h2>来源证据</h2></div><select class="small-select" id="sourceFilter" aria-label="来源状态筛选"><option value="all">全部状态</option><option value="current">当前</option><option value="stale">已过期</option><option value="missing">缺失</option></select></div>
+              <div id="sourceList" class="source-list"></div>
+            </section>
+
+            <section class="panel variant-panel" id="variants">
+              <div class="panel-header"><div><div class="section-kicker">VARIANT MATRIX</div><h2>规格与 SKU <span class="count-badge" id="variantCount">0</span></h2></div><span class="panel-note">共同父产品下的可选组合</span></div>
+              <div id="variantList" class="variant-list"></div>
+              <div class="variant-detail" id="variantDetail" hidden></div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="/review/app.js" defer></script>
+  </body>
+</html>

@@ -40,6 +40,8 @@ Start the local API:
 uv run uvicorn api.main:app --reload --port 8710
 ```
 
+For human review, open `http://127.0.0.1:8710/review/`. The review UI is read-only: it surfaces quality warnings, source freshness, claim boundaries, variant combinations, and a small retrieval test without creating a second source of truth.
+
 Useful endpoints:
 
 ```text
