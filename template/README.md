@@ -27,7 +27,7 @@ uv run python scripts/export_support_context.py
 uv run uvicorn api.main:app --reload --port 8710
 ```
 
-启动后打开 [审核工作台](http://127.0.0.1:8710/review/)。它是只读审核入口，会显示质量状态、待处理项、来源证据、声明边界、SKU 矩阵，并可用真实问题测试检索路径。停止 API：按 `Ctrl-C`。
+启动后打开 [审核工作台](http://127.0.0.1:8710/review/)。它会显示质量状态、待处理项、来源证据、声明边界、SKU 矩阵，并支持持久化审核状态、查看定位和生成需确认的结构化 YAML 修改提案。停止 API：按 `Ctrl-C`。
 
 如果只想检查模板代码：
 

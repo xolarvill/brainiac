@@ -1,6 +1,6 @@
 const state = {
   products: [], productId: "", product: null, quality: null, sources: [], variants: [],
-  issueFilter: "all", sourceFilter: "all", selectedVariant: null,
+  review: null, evidence: null, issueFilter: "all", reviewStatusFilter: "all", sourceFilter: "all", selectedVariant: null, selectedIssueId: null,
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -74,18 +74,90 @@ function renderMetrics() {
   setText("#qaMetric", counts.golden_qa);
   setText("#claimMetric", counts.claims_needing_evidence);
   setText("#claimMetricNote", counts.claims_needing_evidence ? "发布前需要逐项核实" : "无额外证据要求");
-  const actionable = state.quality.errors.length + state.quality.warnings.length;
+  const actionable = state.review.summary.open + state.review.summary.viewed + state.review.summary.deferred;
   setText("#navIssueCount", actionable);
   setText("#issueCount", actionable);
   setText("#issueNote", actionable ? `${actionable} 项需要检查` : "当前没有待处理项");
 }
 
 function renderIssues() {
-  const errors = state.quality.errors.map((message) => ({ type: "error", title: "结构或一致性错误", message }));
-  const warnings = state.quality.warnings.map((message) => ({ type: "warning", title: "需要补充或确认", message }));
-  const issues = [...errors, ...warnings].filter((issue) => state.issueFilter === "all" || issue.type === state.issueFilter);
-  $("#issueList").innerHTML = issues.length ? issues.map((issue) => `<div class="issue-row"><span class="issue-icon ${issue.type}">${issue.type === "error" ? "×" : "!"}</span><span class="issue-title">${issue.title}</span><span class="issue-detail">${escapeHTML(issue.message)}</span><span class="issue-severity ${issue.type}">${issue.type === "error" ? "阻断" : "需关注"}</span></div>`).join("") : `<div class="empty-state"><strong>${state.quality.status === "ready" ? "知识库已通过审核" : "这个筛选下没有项目"}</strong><span>${state.quality.status === "ready" ? "可以提供给下游 Agent 使用。" : "切换筛选查看其他审核项。"}</span></div>`;
+  const issues = state.review.items.filter((issue) => (state.issueFilter === "all" || issue.severity === state.issueFilter) && (state.reviewStatusFilter === "all" || issue.status === state.reviewStatusFilter));
+  $("#issueList").innerHTML = issues.length ? issues.map((issue) => `<div class="issue-row ${state.selectedIssueId === issue.id ? "selected" : ""}" data-issue-id="${escapeHTML(issue.id)}" role="button" tabindex="0"><span class="issue-icon ${issue.severity}">${issue.severity === "error" ? "×" : "!"}</span><span class="issue-title">${escapeHTML(issue.title)}</span><span class="issue-detail">${escapeHTML(issue.message)}</span><span class="issue-severity ${issue.severity}">${reviewStatusLabel(issue.status)}</span></div>`).join("") : `<div class="empty-state"><strong>${state.quality.status === "ready" ? "知识库已通过审核" : "这个筛选下没有项目"}</strong><span>${state.quality.status === "ready" ? "可以提供给下游 Agent 使用。" : "切换筛选查看其他审核项。"}</span></div>`;
+  $("#issueList").querySelectorAll("[data-issue-id]").forEach((row) => {
+    row.addEventListener("click", () => { state.selectedIssueId = row.dataset.issueId; renderIssues(); renderIssueDetail(); });
+    row.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); state.selectedIssueId = row.dataset.issueId; renderIssues(); renderIssueDetail(); } });
+  });
   $("#issueFilters").querySelectorAll(".filter-tab").forEach((button) => button.classList.toggle("active", button.dataset.filter === state.issueFilter));
+  $("#reviewStatusFilter").value = state.reviewStatusFilter;
+}
+
+function reviewStatusLabel(status) { return { open: "待处理", viewed: "已查看", deferred: "已延后", resolved: "已解决" }[status] || status; }
+
+function renderProposalCard(proposal) {
+  const changes = (proposal.operations || []).map((operation) => `<div class="diff-row"><span>${escapeHTML(operation.file)}${escapeHTML(operation.path)}</span><span class="diff-before">${escapeHTML(formatValue(operation.before))}</span><span class="diff-after">${escapeHTML(formatValue(operation.after))}</span></div>`).join("");
+  return `<div class="proposal-card"><div class="proposal-card-header"><span>${escapeHTML(proposal.reason)}</span><span class="proposal-status ${proposal.status}">${proposal.status === "applied" ? "已写回" : "待确认"}</span></div><div class="proposal-card-meta">${escapeHTML(proposal.proposal_id)} · ${escapeHTML(proposal.created_at || "")}</div><div class="proposal-diff">${changes}</div>${proposal.status === "applied" ? "" : `<button class="button button-primary apply-proposal" data-proposal-id="${escapeHTML(proposal.proposal_id)}" type="button">确认并写回</button>`}</div>`;
+}
+
+function renderIssueDetail() {
+  const detail = $("#issueDetail");
+  const issue = state.review.items.find((item) => item.id === state.selectedIssueId);
+  if (!issue) { detail.hidden = true; return; }
+  detail.hidden = false;
+  const locations = (issue.locations || []).map((item) => `<div class="location-item"><span class="location-icon">⌖</span><div><strong>${escapeHTML(item.label || "相关位置")}</strong><span>${escapeHTML(item.path)}${item.line ? ` · 第 ${item.line} 行` : ""}${item.field ? ` · ${escapeHTML(item.field)}` : ""}</span></div></div>`).join("");
+  const missing = (state.evidence?.unlinked_claims || []).filter((item) => issue.message.includes("Evidence-required") && item.claim).map((item) => `<div class="missing-evidence-item"><span class="issue-icon warning">!</span><div><strong>${escapeHTML(item.claim)}</strong><span>${escapeHTML(item.path)}${item.line ? ` · 第 ${item.line} 行` : ""} · 尚未绑定来源</span></div></div>`).join("");
+  detail.innerHTML = `<div class="detail-header"><div><h3>${escapeHTML(issue.title)}</h3><div class="detail-meta">${escapeHTML(issue.id)} · ${escapeHTML(issue.severity === "error" ? "阻断项" : "质量提醒")}</div></div><button class="button button-quiet" id="closeIssueDetail" type="button">收起</button></div><p class="detail-message">${escapeHTML(issue.message)}</p><div class="detail-section"><div class="detail-section-title"><span>定位</span><span>${(issue.locations || []).length} 处</span></div><div class="location-list">${locations || `<div class="claim-empty">没有额外定位</div>`}</div></div>${missing ? `<div class="detail-section"><div class="detail-section-title"><span>缺失的证据绑定</span><span>${(state.evidence?.unlinked_claims || []).length}</span></div><div class="missing-evidence-list">${missing}</div></div>` : ""}<div class="detail-section"><div class="detail-section-title"><span>建议动作</span></div><p class="detail-message">${escapeHTML(issue.suggested_action || "查看定位内容，修复后重新运行质量检查。")}</p></div><div class="detail-section"><div class="detail-section-title"><span>审核记录</span><span>不改变质量结论</span></div><div class="review-form"><select class="field-select" id="issueStatusSelect" aria-label="审核状态"><option value="open">待处理</option><option value="viewed">已查看</option><option value="deferred">已延后</option><option value="resolved">已解决</option></select><input class="field-input" id="reviewerInput" placeholder="审核人（可选）" value="${escapeHTML(issue.reviewer || "")}" /><button class="button button-dark" id="saveReviewButton" type="button">保存审核记录</button><textarea class="field-textarea" id="issueNoteInput" placeholder="备注：为什么延后、已核对哪份资料…">${escapeHTML(issue.note || "")}</textarea></div></div><div class="detail-section"><div class="detail-section-title"><span>生成安全修改提案</span><span>确认前不会写文件</span></div><form class="proposal-form" id="proposalForm"><select class="field-select" id="proposalFile" aria-label="提案文件"><option value="product.yaml">product.yaml</option><option value="variants.yaml">variants.yaml</option></select><input class="field-input" id="proposalPath" placeholder="JSON 路径，例如 /warranty 或 /variants/0/options/size" required /><textarea class="field-textarea" id="proposalValue" placeholder="新值：字符串直接填写；数组/对象使用 JSON"></textarea><input class="field-input proposal-reason" id="proposalReason" value="修复：${escapeHTML(issue.title)}" aria-label="提案原因" required /><span class="proposal-hint">提案仅允许修改两个结构化 YAML 文件；应用前会检查当前值是否仍与提案一致，并重新运行验证。</span><button class="button button-primary proposal-submit" type="submit">生成 diff 提案</button></form></div>`;
+  $("#issueStatusSelect").value = issue.status;
+  $("#closeIssueDetail").addEventListener("click", () => { state.selectedIssueId = null; renderIssues(); renderIssueDetail(); });
+  $("#saveReviewButton").addEventListener("click", saveReviewItem);
+  $("#proposalForm").addEventListener("submit", createProposal);
+}
+
+async function saveReviewItem() {
+  const issue = state.review.items.find((item) => item.id === state.selectedIssueId);
+  if (!issue) return;
+  try {
+    const updated = await sendJSON(`/products/${encodeURIComponent(state.productId)}/review/items/${encodeURIComponent(issue.id)}`, "PATCH", { status: $("#issueStatusSelect").value, note: $("#issueNoteInput").value, reviewer: $("#reviewerInput").value });
+    Object.assign(issue, updated);
+    renderMetrics(); renderIssues(); renderIssueDetail();
+  } catch (error) { showActionError(error); }
+}
+
+function parseProposalValue(value) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  try { return JSON.parse(trimmed); } catch { return value; }
+}
+
+async function createProposal(event) {
+  event.preventDefault();
+  try {
+    const proposal = await sendJSON(`/products/${encodeURIComponent(state.productId)}/proposals`, "POST", { reason: $("#proposalReason").value, operations: [{ op: "replace", file: $("#proposalFile").value, path: $("#proposalPath").value, value: parseProposalValue($("#proposalValue").value) }] });
+    state.review.proposals.unshift(proposal);
+    $("#proposalForm").reset();
+    renderIssueDetail(); renderProposals();
+  } catch (error) { showActionError(error); }
+}
+
+function showActionError(error) {
+  $("#appError").textContent = `操作失败：${error.message}`;
+  $("#appError").hidden = false;
+}
+
+async function sendJSON(path, method, body) {
+  const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail || `${response.status} ${response.statusText}`);
+  return payload;
+}
+
+function renderProposals() {
+  $("#proposalList").innerHTML = state.review?.proposals?.length ? state.review.proposals.map(renderProposalCard).join("") : `<div class="empty-state">还没有修改提案。选择一个审核问题后，可以生成结构化 diff。</div>`;
+  $("#proposalList").querySelectorAll(".apply-proposal").forEach((button) => button.addEventListener("click", async () => {
+    try {
+      await sendJSON(`/products/${encodeURIComponent(state.productId)}/proposals/${encodeURIComponent(button.dataset.proposalId)}/apply`, "POST", {});
+      await loadProduct(state.productId);
+    } catch (error) { showActionError(error); }
+  }));
 }
 
 function renderChecks() {
@@ -147,13 +219,14 @@ async function runSearch(event) {
 async function loadProduct(productId) {
   state.productId = productId;
   state.selectedVariant = null;
+  state.selectedIssueId = null;
   $("#workspace").hidden = true;
   $("#loadingState").hidden = false;
   $("#appError").hidden = true;
   try {
-    const [product, quality, sources, variants] = await Promise.all([getJSON(`/products/${encodeURIComponent(productId)}`), getJSON(`/products/${encodeURIComponent(productId)}/quality`), getJSON(`/products/${encodeURIComponent(productId)}/sources`), getJSON(`/products/${encodeURIComponent(productId)}/variants`)]);
-    Object.assign(state, { product, quality, sources, variants, issueFilter: "all", sourceFilter: "all" });
-    renderProductList(); renderProductSelect(); renderHero(); renderMetrics(); renderIssues(); renderChecks(); renderClaims(); renderSources(); renderVariants();
+    const [product, quality, sources, variants, review, evidence] = await Promise.all([getJSON(`/products/${encodeURIComponent(productId)}`), getJSON(`/products/${encodeURIComponent(productId)}/quality`), getJSON(`/products/${encodeURIComponent(productId)}/sources`), getJSON(`/products/${encodeURIComponent(productId)}/variants`), getJSON(`/products/${encodeURIComponent(productId)}/review`), getJSON(`/products/${encodeURIComponent(productId)}/evidence`)]);
+    Object.assign(state, { product, quality, sources, variants, review, evidence, issueFilter: "all", reviewStatusFilter: "all", sourceFilter: "all" });
+    renderProductList(); renderProductSelect(); renderHero(); renderMetrics(); renderIssues(); renderChecks(); renderClaims(); renderSources(); renderVariants(); renderIssueDetail(); renderProposals();
     $("#sourceFilter").value = "all";
     $("#searchResults").hidden = true;
     $("#searchInput").value = "";
@@ -188,6 +261,7 @@ $("#reloadButton").addEventListener("click", () => loadProduct(state.productId))
 $("#focusIssuesButton").addEventListener("click", () => $("#issues").scrollIntoView({ behavior: "smooth", block: "start" }));
 $("#searchForm").addEventListener("submit", runSearch);
 $("#issueFilters").addEventListener("click", (event) => { const filter = event.target.closest("[data-filter]"); if (!filter) return; state.issueFilter = filter.dataset.filter; renderIssues(); });
+$("#reviewStatusFilter").addEventListener("change", (event) => { state.reviewStatusFilter = event.target.value; renderIssues(); });
 $("#sourceFilter").addEventListener("change", (event) => { state.sourceFilter = event.target.value; renderSources(); });
 $("#globalSearch").addEventListener("input", (event) => { const query = event.target.value.trim().toLowerCase(); document.querySelectorAll("#productList .product-item").forEach((item) => { item.hidden = query && !item.textContent.toLowerCase().includes(query); }); });
 

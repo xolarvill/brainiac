@@ -127,11 +127,14 @@ h2 { margin-top: 5px; color: var(--ink); font-size: 17px; letter-spacing: -.025e
 .panel-note { padding-top: 13px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .info-mark { display: grid; width: 18px; height: 18px; place-items: center; border: 1px solid #b9cad5; border-radius: 50%; color: var(--blue); font-size: 11px; font-weight: 700; }
 .filter-tabs { display: flex; gap: 19px; padding: 0 21px; border-bottom: 1px solid var(--line); }
+.inline-select { min-height: 29px; margin: 5px 0 5px auto; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink-soft); background: white; font-size: 11px; }
 .filter-tab { position: relative; min-height: 39px; padding: 0; border: 0; color: var(--muted); background: transparent; font-size: 12px; }
 .filter-tab.active { color: var(--ink); font-weight: 750; }
 .filter-tab.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--ink); content: ""; }
 .issue-list { padding: 2px 21px 0; }
 .issue-row { display: grid; grid-template-columns: 27px minmax(82px, .26fr) minmax(0, 1fr) auto; gap: 11px; align-items: center; min-height: 60px; border-bottom: 1px solid var(--line-soft); }
+.issue-row[role="button"] { width: 100%; padding: 0; border-right: 0; border-top: 0; border-left: 0; color: inherit; background: transparent; text-align: left; }
+.issue-row[role="button"]:hover, .issue-row[role="button"].selected { background: #f5f9fb; }
 .issue-icon { display: grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 800; }
 .issue-icon.warning { color: var(--amber); background: var(--amber-soft); }
 .issue-icon.error { color: var(--red); background: var(--red-soft); }
@@ -149,6 +152,39 @@ h2 { margin-top: 5px; color: var(--ink); font-size: 17px; letter-spacing: -.025e
 .check-mark.pass { color: var(--green); }
 .check-mark.warn { color: var(--amber); }
 .check-mark.fail { color: var(--red); }
+.issue-detail-panel { margin: 0 21px 20px; padding: 15px; border: 1px solid #c9dce8; border-radius: 8px; background: #f4f9fb; }
+.detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.detail-header h3 { margin: 0; color: var(--ink); font-size: 14px; }
+.detail-meta { margin-top: 5px; color: var(--muted); font-size: 10px; }
+.detail-message { margin-top: 11px; color: var(--ink-soft); font-size: 12px; line-height: 1.55; }
+.detail-section { margin-top: 15px; padding-top: 12px; border-top: 1px solid #dbe8ed; }
+.detail-section-title { display: flex; justify-content: space-between; gap: 10px; color: var(--ink); font-size: 11px; font-weight: 750; }
+.location-list, .missing-evidence-list { display: grid; gap: 6px; margin-top: 8px; }
+.location-item, .missing-evidence-item { display: flex; gap: 7px; align-items: flex-start; padding: 8px; border-radius: 6px; background: white; font-size: 11px; }
+.location-item strong, .missing-evidence-item strong { display: block; color: var(--ink); font-weight: 700; }
+.location-item span, .missing-evidence-item span { display: block; margin-top: 3px; color: var(--muted); line-height: 1.4; }
+.location-icon { color: var(--blue); }
+.review-form, .proposal-form { display: grid; gap: 8px; }
+.review-form { grid-template-columns: 130px 1fr auto; align-items: center; }
+.review-form textarea { min-height: 34px; resize: vertical; }
+.field-input, .field-select, .field-textarea { width: 100%; padding: 8px 9px; border: 1px solid var(--line); border-radius: 6px; outline: 0; color: var(--ink); background: white; font-size: 11px; }
+.field-textarea { min-height: 54px; resize: vertical; }
+.proposal-form { grid-template-columns: 145px 1fr; }
+.proposal-form .proposal-reason, .proposal-form .proposal-submit { grid-column: 1 / -1; }
+.proposal-hint { color: var(--muted); font-size: 10px; line-height: 1.45; }
+.proposal-diff { display: grid; gap: 5px; margin-top: 9px; }
+.diff-row { display: grid; grid-template-columns: 125px minmax(0, 1fr) minmax(0, 1fr); gap: 7px; align-items: start; padding: 8px; border-radius: 6px; background: white; font-size: 10px; }
+.diff-row > span:first-child { color: var(--muted); }
+.diff-before { color: var(--red); word-break: break-word; }
+.diff-after { color: var(--green); word-break: break-word; }
+.proposal-list { display: grid; gap: 11px; padding: 0 21px 20px; }
+.workflow-copy { margin: -5px 21px 16px; color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
+.proposal-card { padding: 12px; border: 1px solid var(--line-soft); border-radius: 7px; background: #fbfdfe; }
+.proposal-card-header { display: flex; justify-content: space-between; gap: 10px; color: var(--ink); font-size: 12px; font-weight: 750; }
+.proposal-card-meta { margin-top: 5px; color: var(--muted); font-size: 10px; }
+.proposal-card .button { margin-top: 10px; }
+.proposal-status { padding: 4px 6px; border-radius: 4px; color: var(--amber); background: var(--amber-soft); font-size: 10px; }
+.proposal-status.applied { color: var(--green); background: var(--green-soft); }
 
 .boundary-panel { padding-bottom: 15px; }
 .boundary-block { margin: 0 21px 14px; padding-top: 13px; border-top: 1px solid var(--line-soft); }
@@ -228,9 +264,12 @@ h2 { margin-top: 5px; color: var(--ink); font-size: 17px; letter-spacing: -.025e
   .test-form { min-width: 0; margin-top: 12px; }
   .content-grid, .lower-grid { display: block; }
   .boundary-panel, .variant-panel { margin-top: 17px; }
+  .workflow-panel { margin-top: 17px; }
   .issue-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; padding: 9px 0; }
   .issue-detail { grid-column: 2 / -1; grid-row: 2; }
   .check-list { grid-template-columns: 1fr; }
+  .review-form, .proposal-form { grid-template-columns: 1fr; }
+  .review-form .button, .proposal-form .proposal-reason, .proposal-form .proposal-submit { grid-column: 1; }
 }
 @media (max-width: 460px) {
   .topbar { align-items: flex-start; padding: 13px 0; }
@@ -244,4 +283,6 @@ h2 { margin-top: 5px; color: var(--ink); font-size: 17px; letter-spacing: -.025e
   .filter-tabs, .issue-list, .source-list, .variant-list { padding-right: 15px; padding-left: 15px; }
   .boundary-block { margin-right: 15px; margin-left: 15px; }
   .panel-note { display: none; }
+  .inline-select { max-width: 110px; margin-left: auto; }
+  .diff-row { grid-template-columns: 1fr; gap: 3px; }
 }

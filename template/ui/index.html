@@ -97,9 +97,11 @@
                 <button class="filter-tab active" data-filter="all" type="button">全部</button>
                 <button class="filter-tab" data-filter="warning" type="button">需关注</button>
                 <button class="filter-tab" data-filter="error" type="button">阻断项</button>
+                <select class="inline-select" id="reviewStatusFilter" aria-label="审核状态筛选"><option value="all">全部状态</option><option value="open">待处理</option><option value="viewed">已查看</option><option value="deferred">已延后</option><option value="resolved">已解决</option></select>
               </div>
               <div id="issueList" class="issue-list"></div>
               <div id="checkList" class="check-list"></div>
+              <div id="issueDetail" class="issue-detail-panel" hidden></div>
             </section>
 
             <section class="panel boundary-panel">
@@ -122,6 +124,12 @@
               <div class="variant-detail" id="variantDetail" hidden></div>
             </section>
           </div>
+
+          <section class="panel workflow-panel" id="proposals">
+            <div class="panel-header"><div><div class="section-kicker">SAFE WRITEBACK</div><h2>修改提案</h2></div><span class="panel-note">只允许修改 product.yaml / variants.yaml，写回前自动校验</span></div>
+            <div class="workflow-copy">审核状态记录在 review.yaml；正式产品事实不会因为“已查看”自动改变。需要改资料时，先生成提案，确认 diff 后才会写回。</div>
+            <div id="proposalList" class="proposal-list"></div>
+          </section>
         </div>
       </main>
     </div>

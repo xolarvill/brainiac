@@ -40,7 +40,7 @@ Start the local API:
 uv run uvicorn api.main:app --reload --port 8710
 ```
 
-For human review, open `http://127.0.0.1:8710/review/`. The review UI is read-only: it surfaces quality warnings, source freshness, claim boundaries, variant combinations, and a small retrieval test without creating a second source of truth.
+For human review, open `http://127.0.0.1:8710/review/`. The review UI surfaces quality warnings, source freshness, claim boundaries, variant combinations, and a small retrieval test. Review status and notes are persisted in `products/<product_id>/review.yaml`; structured proposals can only edit `product.yaml` or `variants.yaml`, and writeback re-checks the current value plus validation.
 
 Useful endpoints:
 
@@ -81,6 +81,8 @@ Context request shape:
 - Use exports when the consumer only needs a reproducible context bundle.
 - Use `/search` when the consumer needs source-backed snippets; preserve each result's `source_id` and `path` in the generated answer.
 - Use `/products/{product_id}/sources` to check whether evidence is `current`, `stale`, or `missing` before relying on it.
+- Use `/products/{product_id}/review` for structured review items, `/products/{product_id}/evidence` for field-level evidence links, and `PATCH /products/{product_id}/review/items/{item_id}` to persist review status.
+- Create proposals with `POST /products/{product_id}/proposals`; apply only after human confirmation with `POST /products/{product_id}/proposals/{proposal_id}/apply`.
 - Use `/products/{product_id}/quality` or `scripts/check_quality.py` before a broad downstream generation run; do not proceed when its status is `blocked`.
 - Search results include a relevance `score`; preserve the result's `source_id` and `path` in the generated answer.
 - Resolve a model/SKU or option combination before generating a variant page. Treat `ambiguous` as a selection request, and use `selection_options` to ask for the missing specification.

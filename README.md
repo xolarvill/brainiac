@@ -40,7 +40,7 @@ uv run python scripts/export_support_context.py
 uv run uvicorn api.main:app --reload --port 8710
 ```
 
-看到 `Validation passed`、`Conflict check passed` 后，在浏览器打开审核工作台：<http://127.0.0.1:8710/review/>。它会读取质量状态、待处理项、来源状态、声明边界和 SKU 矩阵；停止服务：回到运行 API 的终端按 `Ctrl-C`。
+看到 `Validation passed`、`Conflict check passed` 后，在浏览器打开审核工作台：<http://127.0.0.1:8710/review/>。它会读取质量状态、待处理项、来源状态、声明边界和 SKU 矩阵，并支持持久化审核状态、定位证据、生成需确认的结构化 YAML 修改提案；停止服务：回到运行 API 的终端按 `Ctrl-C`。
 
 如果只是想确认模板是否正常：
 
