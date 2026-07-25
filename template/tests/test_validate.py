@@ -49,6 +49,10 @@ def test_source_references_are_validated_and_exposed(tmp_path: Path) -> None:
     evidence = source_evidence(product_id, variant_data["variants"][0], tmp_path)
     assert {item["scope"] for item in evidence} == {"product", "variant:CAM-20"}
     assert all(item["path"] == "raw/supplier-docs/spec.txt" for item in evidence)
+    assert all(item["status"] == "current" for item in evidence)
+
+    source_file.write_text("The camera has a changed specification.", encoding="utf-8")
+    assert source_evidence(product_id, variant_data["variants"][0], tmp_path)[0]["status"] == "stale"
 
     product["source_refs"] = ["src_000000000000"]
     write_yaml(product_folder / "product.yaml", product)

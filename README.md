@@ -12,6 +12,7 @@ Brainiac 适合个人或小团队先在本地建立产品知识资产：供应�
 | 导入本地资料并记录哈希 | `template/scripts/ingest_sources.py` |
 | 新增型号、SKU 和规格组合 | `template/scripts/new_variant.py` |
 | 检查来源、变体和声明边界 | `validate.py`、`check_conflicts.py` |
+| 判断产品是否适合交给 Agent | `check_quality.py` 或 `/products/{id}/quality` |
 | 给下游 Agent 提供上下文 | `api/`、`exports/`、`ACCESS.md` |
 
 ## 5 分钟开始
@@ -32,6 +33,7 @@ uv run python scripts/ingest_sources.py fixed-aperture-camera /path/to/materials
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
 uv run python scripts/build_index.py
+uv run python scripts/check_quality.py fixed-aperture-camera
 uv run python scripts/export_support_context.py
 
 # 4. 启动本地 API
@@ -196,6 +198,25 @@ evidence:
 
 `validate.py` 会确认这些 ID 存在于 `sources.yaml`。来源文件被修改或删除时，会显示为 `stale` 或 `missing`，不能继续当作已验证证据。
 
+## 交给 Agent 前先看质量状态
+
+```bash
+uv run python scripts/check_quality.py fixed-aperture-camera
+uv run python scripts/check_quality.py fixed-aperture-camera --json
+```
+
+状态含义：
+
+- `ready`：验证通过，当前没有已知提醒。
+- `needs_review`：可以使用，但还有来源、变体、声明证据或 QA 覆盖缺口。
+- `blocked`：存在验证错误，先修复再交给下游 Agent。
+
+如果要在 CI 或发布脚本中把提醒也当成失败：
+
+```bash
+uv run python scripts/check_quality.py fixed-aperture-camera --strict
+```
+
 同时维护：
 
 - `claims_allowed`：已有依据、允许表达的声明。
@@ -212,6 +233,7 @@ uv run python scripts/ingest_sources.py <product-id> /path/to/materials
 # 修改 YAML/Markdown 后
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
+uv run python scripts/check_quality.py <product-id>
 
 # 通过检查后重建派生物
 uv run python scripts/build_index.py

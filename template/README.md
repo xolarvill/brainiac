@@ -17,6 +17,7 @@ uv run python scripts/ingest_sources.py my-product /path/to/materials
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
 uv run python scripts/build_index.py
+uv run python scripts/check_quality.py my-product
 uv run python scripts/export_support_context.py
 ```
 
@@ -51,6 +52,15 @@ curl -s http://127.0.0.1:8710/products/<product-id>/sources
 ```
 
 `status` 为 `current`、`stale` 或 `missing`。资料发生变化后重新运行 `ingest_sources.py`。
+
+交给 Agent 前查看产品质量：
+
+```bash
+uv run python scripts/check_quality.py <product-id>
+uv run python scripts/check_quality.py <product-id> --json
+```
+
+`ready` 表示当前没有已知提醒；`needs_review` 表示可以使用但还有缺口；`blocked` 表示验证错误，必须先修复。需要把提醒也作为失败时使用 `--strict`。
 
 ## 产品和 SKU 怎么写
 
@@ -112,6 +122,7 @@ evidence:
 
 ```text
 GET  /products/{product_id}/sources
+GET  /products/{product_id}/quality
 GET  /search?q=...&product_id=...
 POST /products/{product_id}/variants/resolve
 POST /context/customer-support
@@ -134,6 +145,7 @@ POST /context/seo
 ```bash
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
+uv run python scripts/check_quality.py <product-id>
 uv run pytest
 uv run python scripts/build_index.py
 uv run python scripts/export_support_context.py

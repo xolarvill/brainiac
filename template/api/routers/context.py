@@ -107,10 +107,10 @@ def resolve_request_variant(request: ContextRequest) -> dict[str, Any]:
         raise HTTPException(
             status_code=409,
             detail={
-            "message": "Variant selection is ambiguous",
-            "matches": [variant.get("sku_id") for variant in resolution["matches"]],
-            "selection_options": resolution["selection_options"],
-        },
+                "message": "Variant selection is ambiguous",
+                "matches": [variant.get("sku_id") for variant in resolution["matches"]],
+                "selection_options": resolution["selection_options"],
+            },
         )
     return resolution
 

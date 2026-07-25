@@ -50,6 +50,7 @@ GET  /products/{product_id}/variants
 POST /products/{product_id}/variants/resolve
 GET  /products/{product_id}/media
 GET  /products/{product_id}/sources
+GET  /products/{product_id}/quality
 POST /context/customer-support
 POST /context/listing
 POST /context/ad-copy
@@ -77,6 +78,7 @@ Context request shape:
 - Use exports when the consumer only needs a reproducible context bundle.
 - Use `/search` when the consumer needs source-backed snippets; preserve each result's `source_id` and `path` in the generated answer.
 - Use `/products/{product_id}/sources` to check whether evidence is `current`, `stale`, or `missing` before relying on it.
+- Use `/products/{product_id}/quality` or `scripts/check_quality.py` before a broad downstream generation run; do not proceed when its status is `blocked`.
 - Search results include a relevance `score`; preserve the result's `source_id` and `path` in the generated answer.
 - Resolve a model/SKU or option combination before generating a variant page. Treat `ambiguous` as a selection request, and use `selection_options` to ask for the missing specification.
 - Context responses include `inherited_facts`, `available_options`, and `evidence`; use parent facts together with the selected variant facts.

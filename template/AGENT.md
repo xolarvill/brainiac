@@ -59,6 +59,7 @@ uv run python scripts/ingest_sources.py <product-id> /path/to/source-folder
 uv run python scripts/new_variant.py <product-id> <sku-id> --model-number <model-number> --option option_name=value --evidence field.path=source_id
 uv run python scripts/validate.py
 uv run python scripts/check_conflicts.py
+uv run python scripts/check_quality.py <product-id>
 uv run python scripts/build_index.py
 uv run python scripts/export_support_context.py
 uv run python scripts/export_shopify.py

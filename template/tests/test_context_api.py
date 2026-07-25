@@ -96,6 +96,16 @@ def test_context_returns_404_for_missing_product() -> None:
     assert response.status_code == 404
 
 
+def test_product_quality_reports_actionable_status() -> None:
+    response = client.get("/products/example-orthopedic-dog-bed/quality")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "needs_review"
+    assert data["counts"]["variants"] == 3
+    assert any("raw sources" in warning for warning in data["warnings"])
+
+
 def test_context_returns_404_for_missing_sku() -> None:
     response = client.post(
         "/context/customer-support",

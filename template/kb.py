@@ -262,7 +262,7 @@ def source_evidence(
     variant: dict[str, Any] | None = None,
     root: Path = ROOT,
 ) -> list[dict[str, Any]]:
-    records = {record.get("source_id"): record for record in load_sources(product_id, root)}
+    records = {record.get("source_id"): record for record in source_inventory(product_id, root)}
     product = load_product(product_id, root)
     scopes = [("product", product)]
     if variant:
@@ -302,6 +302,7 @@ def _source_evidence_record(
                 "kind": record.get("kind"),
                 "mime_type": record.get("mime_type"),
                 "sha256": record.get("sha256"),
+                "status": record.get("status", "unknown"),
             }
         )
     else:
