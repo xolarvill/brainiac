@@ -9,6 +9,7 @@ from kb import (
     available_variant_options,
     build_customer_support_context,
     inherited_variant_facts,
+    infer_variant_request,
     load_product,
     load_variant_axes,
     load_variants,
@@ -25,6 +26,7 @@ class ContextRequest(BaseModel):
     product_id: str
     sku_id: str | None = None
     variant_identifier: str | None = None
+    variant_query: str | None = None
     variant_options: dict[str, Any] = Field(default_factory=dict)
     page_mode: Literal["family", "variant", "comparison"] = "family"
     customer_question: str | None = None
@@ -99,9 +101,17 @@ def ensure_product(product_id: str) -> None:
 
 
 def resolve_request_variant(request: ContextRequest) -> dict[str, Any]:
-    identifier = request.variant_identifier or request.sku_id
-    resolution = resolve_variant(request.product_id, identifier, request.variant_options)
-    if resolution["status"] == "not_found" and (identifier or request.variant_options):
+    inferred = (
+        infer_variant_request(request.product_id, request.variant_query)
+        if request.variant_query
+        else {"identifier": None, "options": {}}
+    )
+    identifier = request.variant_identifier or request.sku_id or inferred["identifier"]
+    options = {**inferred["options"], **request.variant_options}
+    resolution = resolve_variant(request.product_id, identifier, options)
+    if request.variant_query:
+        resolution["inferred_request"] = inferred
+    if resolution["status"] == "not_found" and (identifier or options):
         raise HTTPException(status_code=404, detail="Variant not found")
     if resolution["status"] == "ambiguous":
         raise HTTPException(

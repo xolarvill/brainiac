@@ -131,6 +131,8 @@ POST /context/ad-copy
 POST /context/seo
 ```
 
+解析接口也接受 `query`，例如 `{"query":"Please show the 20 MP 12 mm model"}`。它只做可解释的型号、单位和选项匹配；仍然有多个组合时返回 `ambiguous`，不会替用户选择。
+
 变体解析结果：
 
 - `matched`：使用 `selected_variant`。

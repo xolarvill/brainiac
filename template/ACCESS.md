@@ -64,6 +64,7 @@ Context request shape:
 {
   "product_id": "<product-id>",
   "variant_identifier": "<model-or-sku>",
+  "variant_query": "A natural-language model or specification request",
   "variant_options": {"option_name": "value"},
   "customer_question": "What should I know about this product?",
   "language": "en",

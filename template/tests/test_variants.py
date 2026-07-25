@@ -3,7 +3,8 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from kb import load_yaml, resolve_variant, write_yaml
+from kb import index_search, infer_variant_request, load_yaml, resolve_variant, write_yaml
+from scripts.build_index import build_index
 from scripts.validate import validate_product
 
 
@@ -53,3 +54,11 @@ def test_generic_variant_axes_resolve_units_and_ambiguity(tmp_path: Path) -> Non
         options={"resolution_mp": "20MP", "focal_length_mm": "12mm"},
         root=tmp_path,
     )["selected_variant"]["sku_id"] == "FAC-20-12"
+    assert infer_variant_request(product_id, "Please quote the 20 MP 12 mm model", tmp_path) == {
+        "identifier": "FAC-20-12",
+        "options": {"resolution_mp": 20, "focal_length_mm": 12},
+    }
+
+    build_index(tmp_path)
+    search_results = index_search("20 MP 12 mm", tmp_path, product_id)
+    assert any(result["source_id"] == f"kb_{product_id}_variants" for result in search_results)

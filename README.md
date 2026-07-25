@@ -163,6 +163,7 @@ curl -s http://127.0.0.1:8710/context/listing \
   -d '{
     "product_id":"fixed-aperture-camera",
     "page_mode":"variant",
+    "variant_query":"Please show the 20 MP 12 mm model",
     "variant_options":{"resolution_mp":"20MP","focal_length_mm":"12mm"}
   }'
 ```

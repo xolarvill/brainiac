@@ -56,6 +56,21 @@ def test_listing_context_resolves_variant_options() -> None:
     assert data["available_options"]["size"] == ["M", "L", "XL"]
 
 
+def test_listing_context_resolves_variant_query() -> None:
+    response = client.post(
+        "/context/listing",
+        json={
+            "product_id": "example-orthopedic-dog-bed",
+            "variant_query": "Please show the Grey L model",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["selected_variant"]["sku_id"] == "ODB-GREY-L"
+    assert data["resolution"]["inferred_request"]["options"] == {"size": "L", "color": "Grey"}
+
+
 def test_customer_support_context_reports_resolution_and_inheritance() -> None:
     response = client.post(
         "/context/customer-support",

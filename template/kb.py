@@ -215,6 +215,42 @@ def resolve_variant(
     }
 
 
+def infer_variant_request(product_id: str, query: str, root: Path = ROOT) -> dict[str, Any]:
+    variants = load_variants(product_id, root)
+    axes = load_variant_axes(product_id, root)
+    normalized_query = normalize_identifier(query)
+    identifier_matches = [
+        variant
+        for variant in variants
+        if any(normalize_identifier(value) in normalized_query for value in variant_identifier_values(variant))
+    ]
+    identifier = identifier_matches[0].get("sku_id") if len(identifier_matches) == 1 else None
+
+    query_tokens = search_tokens(query)
+    options: dict[str, Any] = {}
+    for axis in axes:
+        key = normalize_option_key(axis.get("key"))
+        unit = normalize_option_value(axis.get("unit", ""))
+        matches: dict[str, Any] = {}
+        for variant in variants:
+            value = variant_options(variant, axes).get(key)
+            if value is None:
+                continue
+            if unit:
+                found = normalize_option_value(value) + unit in normalize_option_value(query)
+            else:
+                value_tokens = search_tokens(str(value))
+                found = any(
+                    query_tokens[index : index + len(value_tokens)] == value_tokens
+                    for index in range(len(query_tokens) - len(value_tokens) + 1)
+                ) if value_tokens else False
+            if found:
+                matches[json.dumps(value, ensure_ascii=False, sort_keys=True)] = value
+        if len(matches) == 1:
+            options[key] = next(iter(matches.values()))
+    return {"identifier": identifier, "options": options}
+
+
 def load_media(product_id: str, root: Path = ROOT) -> dict[str, Any]:
     return load_yaml(product_dir(product_id, root) / "media" / "media.yaml")
 
@@ -439,7 +475,12 @@ def build_customer_support_context(
 
 
 def search_tokens(query: str) -> list[str]:
-    return re.findall(r"[^\W_]+", query.casefold(), flags=re.UNICODE)
+    tokens = re.findall(r"[^\W_]+", query.casefold(), flags=re.UNICODE)
+    compact_units = [
+        re.sub(r"\s+", "", value.casefold())
+        for value in re.findall(r"\d+(?:\.\d+)?\s*[a-zA-Z]+", query)
+    ]
+    return list(dict.fromkeys(tokens + compact_units))
 
 
 def search_snippet(text: str, query: str, size: int = 300) -> str:

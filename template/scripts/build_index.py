@@ -12,20 +12,38 @@ from kb import (
     load_media,
     load_product,
     load_sources,
+    load_variant_axes,
     load_variants,
     product_dirs,
     read_source_text,
     source_id_for_path,
     source_kind_for_path,
     read_text,
+    variant_options,
 )
+
+
+def variant_search_text(product_id: str, root: Path = ROOT) -> str:
+    variants = load_variants(product_id, root)
+    axes = load_variant_axes(product_id, root)
+    lines = [str(variants)]
+    for variant in variants:
+        for axis in axes:
+            key = axis.get("key")
+            value = variant_options(variant, axes).get(key)
+            if not key or value is None:
+                continue
+            label = axis.get("label", key)
+            unit = axis.get("unit", "")
+            lines.extend([f"{key} {value}", f"{label} {value}", f"{value}{unit}"])
+    return "\n".join(lines)
 
 
 def docs_for_product(folder: Path, root: Path = ROOT) -> list[tuple[str, str, str, str, str]]:
     product_id = folder.name
     docs = [
         (product_id, f"kb_{product_id}_product", f"products/{product_id}/product.yaml", "knowledge", str(load_product(product_id, root))),
-        (product_id, f"kb_{product_id}_variants", f"products/{product_id}/variants.yaml", "knowledge", str(load_variants(product_id, root))),
+        (product_id, f"kb_{product_id}_variants", f"products/{product_id}/variants.yaml", "knowledge", variant_search_text(product_id, root)),
         (product_id, f"kb_{product_id}_media", f"products/{product_id}/media/media.yaml", "knowledge", str(load_media(product_id, root))),
     ]
     for name in MARKDOWN_MODULES:
